@@ -1,0 +1,103 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>indecwo</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Unbounded:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#17153b;--card:#262260;--ink:#f4f3ff;--dim:#aaa6d6;--hi:#ffb627;--ok:#3ddc97}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:500 15px Manrope,sans-serif;padding:16px 14px 90px}
+h1,h3{font-family:Unbounded,sans-serif}h1{font-size:22px}h3{font-size:13px;overflow-wrap:anywhere}
+header{display:flex;justify-content:space-between;align-items:center}
+button,input,select,textarea{font:inherit;color:inherit;border:0;border-radius:10px;padding:10px;background:var(--card)}
+button{cursor:pointer;font-weight:700}.main{background:var(--hi);color:var(--bg)}
+.row{display:flex;gap:8px;overflow-x:auto;margin:14px 0}.row button{white-space:nowrap}
+.on{background:var(--ink);color:var(--bg)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+article{background:var(--card);border-radius:18px 18px 8px 8px;padding:8px;display:flex;flex-direction:column;gap:7px;border-bottom:5px solid var(--ok)}
+article img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+article p,small{color:var(--dim);font-size:12px}article button{margin-top:auto;display:flex;justify-content:center;gap:6px}
+svg{width:18px;height:18px;fill:currentColor;vertical-align:middle}
+form{display:grid;gap:10px}label{display:grid;gap:4px;color:var(--dim)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;display:grid;justify-items:center;gap:3px;font-size:11px;padding:6px}nav .on{background:var(--bg);color:var(--hi)}
+#player{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:5;padding-top:var(--tg-content-safe-area-inset-top,0px)}
+#player button{margin:6px;align-self:start}iframe{flex:1;width:100%;border:0;background:#fff}
+</style></head><body>
+<header><h1>indecwo</h1><select id="lang" aria-label="Language"><option value="uz">O'zbek</option><option value="ru">Русский</option><option value="en">English</option></select></header>
+<div class="row" id="genres"></div><p id="msg"></p><main id="list"></main>
+<form id="form" hidden>
+<label><span data-t="name"></span><input name="title" required maxlength="60"></label>
+<label><span data-t="genre"></span><input name="genre" maxlength="30"></label>
+<label><span data-t="desc"></span><textarea name="desc" maxlength="500"></textarea></label>
+<label><span data-t="img"></span><input type="file" name="image" accept="image/*" required></label>
+<label><span data-t="html"></span><input type="file" name="html" accept=".html,.htm" required></label>
+<label><span data-t="js"></span><input type="file" name="js" accept=".js" multiple></label>
+<button class="main" data-t="upload"></button></form>
+<nav id="nav"></nav><div id="player" hidden></div>
+<script>
+const T={
+uz:{all:'Barchasi',top:'Mashhur',mine:'Mening',admin:'Admin',play:"O'ynash",plays:"marta o'ynalgan",you:'Siz',name:"O'yin nomi",genre:'Turi',desc:'Tavsif (ixtiyoriy)',img:'Rasm',html:'HTML fayl',js:'JS fayllar (ixtiyoriy)',upload:'Yuklash',del:"O'chirish",sure:"O'yin o'chirilsinmi?",empty:"Hozircha o'yin yo'q",err:"Xatolik. Ilovani bot orqali qayta oching va fayl hajmini tekshiring (8 MB gacha).",done:'Yuklandi',back:'Orqaga',wait:'Kuting...'},
+ru:{all:'Все',top:'Популярные',mine:'Мои',admin:'Админ',play:'Играть',plays:'запусков',you:'Вы',name:'Название игры',genre:'Жанр',desc:'Описание (необязательно)',img:'Картинка',html:'HTML файл',js:'JS файлы (необязательно)',upload:'Загрузить',del:'Удалить',sure:'Удалить игру?',empty:'Пока нет игр',err:'Ошибка. Откройте приложение через бота и проверьте размер файлов (до 8 МБ).',done:'Загружено',back:'Назад',wait:'Подождите...'},
+en:{all:'All',top:'Popular',mine:'My games',admin:'Admin',play:'Play',plays:'plays',you:'You',name:'Game name',genre:'Genre',desc:'Description (optional)',img:'Cover image',html:'HTML file',js:'JS files (optional)',upload:'Upload',del:'Delete',sure:'Delete this game?',empty:'No games yet',err:'Something failed. Reopen the app from the bot and check file sizes (up to 8 MB).',done:'Uploaded',back:'Back',wait:'Please wait...'}};
+const tg=Telegram.WebApp;tg.ready();tg.expand();
+const $=id=>document.getElementById(id);
+const icon=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const I={all:'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z',top:'M4 12h4v9H4zm6-9h4v18h-4zm6 5h4v13h-4z',mine:'M12 3a9 9 0 100 18 9 9 0 000-18zm1 4v5l4 2-1 2-5-3V7z',admin:'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',play:'M7 4l13 8-13 8z'};
+let lang=localStorage.lang||({ru:'ru',en:'en'})[tg.initDataUnsafe.user?.language_code]||'uz';
+let games=[],isAdmin=false,tab='all',genre='',current=null,pending=null,timer;
+const t=k=>T[lang][k];
+const api=async(url,o={})=>{const r=await fetch(url,{...o,headers:{'x-init-data':tg.initData,...o.headers}});if(!r.ok)throw r;return r};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+function render(){
+  document.documentElement.lang=lang;$('lang').value=lang;
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  $('nav').replaceChildren(...['all','top','mine',...(isAdmin?['admin']:[])].map(k=>{
+    const b=el('button','',k===tab?'on':'');b.innerHTML=icon(I[k])+t(k);b.onclick=()=>{tab=k;$('msg').textContent='';render()};return b}));
+  $('form').hidden=tab!=='admin';
+  const gs=[...new Set(games.map(g=>g.genre).filter(Boolean))];
+  $('genres').replaceChildren(...(gs.length?['',...gs]:[]).map(n=>{
+    const b=el('button',n||t('all'),n===genre?'on':'');b.onclick=()=>{genre=n;render()};return b}));
+  let list=games.filter(g=>!genre||g.genre===genre);
+  if(tab==='top')list.sort((a,b)=>b.plays-a.plays);
+  if(tab==='mine')list=list.filter(g=>g.mine).sort((a,b)=>new Date(b.last)-new Date(a.last));
+  $('list').replaceChildren(...list.map(g=>{
+    const c=el('article'),img=el('img');img.src='/img/'+g._id;img.alt=g.title;
+    c.append(img,el('h3',g.title));if(g.desc)c.append(el('p',g.desc));
+    c.append(el('small',`${g.plays} ${t('plays')}. ${t('you')}: ${g.mine}`));
+    const b=el('button','','main');
+    if(tab==='admin'){b.textContent=t('del');b.onclick=()=>tg.showConfirm(t('sure'),async ok=>{if(ok){await api('/api/games/'+g._id,{method:'DELETE'});load()}})}
+    else{b.innerHTML=icon(I.play)+t('play');b.onclick=()=>play(g)}
+    c.append(b);return c}));
+  if(!list.length&&tab!=='admin')$('list').append(el('p',t('empty')));
+}
+async function load(){try{const d=await(await api('/api/games')).json();games=d.games;isAdmin=d.admin;render()}catch{render();$('msg').textContent=t('err')}}
+async function flush(){
+  clearTimeout(timer);if(pending===null||!current)return;
+  const data=pending;pending=null;
+  await api('/api/save/'+current,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({data})}).catch(()=>{});
+}
+async function play(g){
+  if(current)return;current=g._id;
+  try{
+    const {data}=await(await api('/api/play/'+g._id,{method:'POST'})).json();
+    const f=el('iframe'),b=el('button',t('back'));
+    f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.name=data;f.src=`/g/${g._id}/index.html`;
+    b.onclick=close;$('player').replaceChildren(b,f);$('player').hidden=false;
+    tg.BackButton.show();tg.disableVerticalSwipes?.();
+  }catch{current=null;$('msg').textContent=t('err')}
+}
+async function close(){await flush();current=null;$('player').replaceChildren();$('player').hidden=true;tg.BackButton.hide();load()}
+tg.BackButton.onClick(close);
+addEventListener('message',e=>{
+  const f=document.querySelector('iframe');
+  if(!f||e.source!==f.contentWindow||typeof e.data?.save!=='string')return;
+  pending=e.data.save;clearTimeout(timer);timer=setTimeout(flush,800)});
+$('lang').onchange=e=>{lang=localStorage.lang=e.target.value;render()};
+$('form').onsubmit=async e=>{
+  e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;$('msg').textContent=t('wait');
+  try{await api('/api/games',{method:'POST',body:new FormData(f)});f.reset();await load();$('msg').textContent=t('done')}
+  catch{$('msg').textContent=t('err')}
+  b.disabled=false};
+load();
+</script></body></html>
