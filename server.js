@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
@@ -10,10 +11,12 @@ const { Telegraf, Markup } = require('telegraf');
 const { BOT_TOKEN, ADMIN_ID, MONGODB_URI, PORT = 3000, RENDER_EXTERNAL_URL } = process.env;
 const WEBAPP_URL = process.env.WEBAPP_URL || RENDER_EXTERNAL_URL;
 const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN || WEBAPP_URL;
+
 for (const k of ['BOT_TOKEN', 'ADMIN_ID', 'MONGODB_URI']) {
   if (!process.env[k]) throw new Error(`Missing env variable ${k}`);
 }
 if (!WEBAPP_URL) throw new Error('Missing env variable WEBAPP_URL');
+
 const ORIGIN = new URL(PUBLIC_ORIGIN).origin;
 const CATEGORIES = ['arcade', 'puzzle', 'action', 'racing', 'strategy'];
 
@@ -37,7 +40,6 @@ const hmac = (key, data) => crypto.createHmac('sha256', key).update(data).digest
 const safeEqual = (a, b) => a.length === b.length && crypto.timingSafeEqual(a, b);
 const fail = (status, code) => Object.assign(new Error(code), { status, code });
 
-// Verifies Telegram WebApp initData; the client's user ID is never trusted on its own.
 function auth(req, res, next) {
   const [scheme, raw = ''] = (req.get('authorization') || '').split(/ (.*)/s);
   const params = new URLSearchParams(raw);
@@ -52,20 +54,30 @@ function auth(req, res, next) {
   req.isAdmin = req.userId === ADMIN_ID.trim();
   next();
 }
+
 const admin = (req, res, next) => { if (!req.isAdmin) throw fail(403, 'forbidden'); next(); };
 const validId = (req, res, next) => { if (!mongoose.isValidObjectId(req.params.id)) throw fail(404, 'notFound'); next(); };
 const sign = (id, exp) => hmac(BOT_TOKEN, `play.${id}.${exp}`).toString('hex');
 
 const publicGame = g => ({
-  id: g._id, title: g.title, description: g.description,
-  category: g.category, plays: g.plays, cover: `/api/games/${g._id}/cover`
+  id: g._id,
+  title: g.title,
+  description: g.description,
+  category: g.category,
+  plays: g.plays,
+  cover: `/api/games/${g._id}/cover`
 });
 
 const app = express();
 app.disable('x-powered-by');
-app.use('/api', cors({ origin: ORIGIN }), express.json({ limit: '10kb' }));
+app.use('/api', cors({ origin: true }), express.json({ limit: '10kb' }));
 
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/', (req, res) => {
+  const indexPath = path.join(__dirname, 'index.html');
+  if (fs.existsSync(indexPath)) return res.sendFile(indexPath);
+  res.send('GameHub API ishlamoqda');
+});
+
 app.get('/health', (req, res) => res.send('ok'));
 
 app.get('/api/games', auth, async (req, res) => {
@@ -75,23 +87,31 @@ app.get('/api/games', auth, async (req, res) => {
 
 app.get('/api/games/:id/cover', validId, async (req, res) => {
   const g = await Game.findById(req.params.id).select('+cover +coverType');
-  if (!g) throw fail(404, 'notFound');
-  res.set({ 'Content-Type': g.coverType, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+  if (!g || !g.cover) throw fail(404, 'notFound');
+  res.set({
+    'Content-Type': g.coverType || 'image/jpeg',
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff'
+  });
   res.send(g.cover);
 });
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 2 } })
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 2 } })
   .fields([{ name: 'html', maxCount: 1 }, { name: 'cover', maxCount: 1 }]);
 
 app.post('/api/games', auth, admin, upload, async (req, res) => {
   const html = req.files?.html?.[0];
   const cover = req.files?.cover?.[0];
   if (!html || !/\.html?$/i.test(html.originalname)) throw fail(400, 'badHtml');
-  if (!cover || !/^image\/(png|jpeg|webp)$/.test(cover.mimetype) || cover.size > 2 * 1024 * 1024) throw fail(400, 'badCover');
+  if (!cover || !/^image\/(png|jpeg|webp)$/.test(cover.mimetype) || cover.size > 5 * 1024 * 1024) throw fail(400, 'badCover');
   const { title, description, category } = req.body;
   const game = await Game.create({
-    title, description, category,
-    html: html.buffer.toString('utf8'), cover: cover.buffer, coverType: cover.mimetype
+    title,
+    description,
+    category,
+    html: html.buffer.toString('utf8'),
+    cover: cover.buffer,
+    coverType: cover.mimetype
   });
   res.status(201).json(publicGame(game));
 });
@@ -106,11 +126,10 @@ app.post('/api/games/:id/play', auth, validId, async (req, res) => {
   const g = await Game.findByIdAndUpdate(req.params.id, { $inc: { plays: 1 } }, { new: true });
   if (!g) throw fail(404, 'notFound');
   await Session.create({ userId: req.userId, gameId: g._id });
-  const exp = Date.now() + 10 * 60 * 1000;
+  const exp = Date.now() + 60 * 60 * 1000;
   res.json({ plays: g.plays, url: `/play/${g._id}?exp=${exp}&sig=${sign(g._id, exp)}` });
 });
 
-// Isolated games cannot reach real storage, so this stand-in sends saves to the parent page.
 const SHIM = `<script>(()=>{let d={};try{d=JSON.parse(window.name)}catch(e){}
 const send=()=>parent.postMessage({save:d},'*');
 const s={getItem:k=>Object.hasOwn(d,k)?d[k]:null,setItem:(k,v)=>{d[k]=String(v);send()},
@@ -119,16 +138,15 @@ get length(){return Object.keys(d).length}};
 Object.defineProperty(window,'localStorage',{value:s});
 Object.defineProperty(window,'sessionStorage',{value:s});})()</script>`;
 
-// Game pages open only through a short-lived signed link, inside your frontend.
 app.get('/play/:id', validId, async (req, res) => {
   const { exp, sig = '' } = req.query;
   if (!(Number(exp) > Date.now()) || !safeEqual(Buffer.from(String(sig)), Buffer.from(sign(req.params.id, exp)))) {
     throw fail(403, 'expired');
   }
   const g = await Game.findById(req.params.id).select('+html');
-  if (!g) throw fail(404, 'notFound');
+  if (!g || !g.html) throw fail(404, 'notFound');
   res.set({
-    'Content-Security-Policy': `sandbox allow-scripts allow-pointer-lock; frame-ancestors 'self' ${ORIGIN} https://web.telegram.org`,
+    'Content-Security-Policy': `frame-ancestors 'self' ${ORIGIN} https://telegram.org https://*.telegram.org https://*.pages.dev`,
     'Cache-Control': 'no-store'
   });
   const html = g.html;
@@ -144,7 +162,6 @@ app.get('/api/me', auth, async (req, res) => {
   res.json({ games: rows.length, launches: rows.reduce((a, r) => a + r.n, 0), recent: rows.slice(0, 5).map(r => r._id) });
 });
 
-// Share cards: bots read the meta tags, people are sent to the Mini App by script (no HTTP redirect).
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let botName = '';
 
@@ -153,7 +170,7 @@ app.get('/share/:id', validId, async (req, res) => {
   if (!g) throw fail(404, 'notFound');
   const base = RENDER_EXTERNAL_URL || `https://${req.get('host')}`;
   const appName = process.env.APP_NAME ? `/${process.env.APP_NAME}` : '';
-  const link = `https://t.me/${botName}${appName}?startapp=${g._id}`;
+  const link = `https://t.me{botName}${appName}?startapp=${g._id}`;
   const title = esc(g.title), desc = esc(g.description);
   const image = `${base}/share/${g._id}/image`;
   res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
@@ -171,12 +188,16 @@ app.get('/share/:id', validId, async (req, res) => {
 });
 
 app.get('/share/:id/image', validId, async (req, res) => {
-  const g = await Game.findById(req.params.id).select('+cover');
-  if (!g) throw fail(404, 'notFound');
-  const background = '#1b1f4b';
-  const out = await sharp(g.cover).rotate().resize(1200, 630, { fit: 'contain', background })
-    .flatten({ background }).jpeg({ quality: 80 }).toBuffer();
-  res.set('Cache-Control', 'public, max-age=86400').type('jpeg').send(out);
+  const g = await Game.findById(req.params.id).select('+cover +coverType');
+  if (!g || !g.cover) throw fail(404, 'notFound');
+  try {
+    const background = '#1b1f4b';
+    const out = await sharp(g.cover).rotate().resize(1200, 630, { fit: 'contain', background })
+      .flatten({ background }).jpeg({ quality: 80 }).toBuffer();
+    res.set('Cache-Control', 'public, max-age=86400').type('jpeg').send(out);
+  } catch {
+    res.set('Cache-Control', 'public, max-age=86400').type(g.coverType || 'image/jpeg').send(g.cover);
+  }
 });
 
 const bot = new Telegraf(BOT_TOKEN);
@@ -185,6 +206,7 @@ const GREETING = {
   ru: ['Добро пожаловать в GameHub. Нажмите, чтобы играть.', 'Играть'],
   uz: ['GameHub’ga xush kelibsiz. O‘ynash uchun bosing.', 'O‘ynash']
 };
+
 bot.start(ctx => {
   const [text, label] = GREETING[ctx.from.language_code] || GREETING.en;
   return ctx.reply(text, Markup.inlineKeyboard([Markup.button.webApp(label, WEBAPP_URL)]));
@@ -203,8 +225,3 @@ async function main() {
     res.status(status).json({ error: code });
   });
 
-  app.listen(PORT, () => console.log(`Listening on ${PORT}`));
-  await bot.telegram.setChatMenuButton({ menuButton: { type: 'web_app', text: 'Play', web_app: { url: WEBAPP_URL } } });
-  if (!RENDER_EXTERNAL_URL) bot.launch().catch(err => console.error('Polling failed:', err));
-}
-main().catch(err => { console.error(err); process.exit(1); });
