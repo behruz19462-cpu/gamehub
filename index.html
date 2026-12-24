@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>GameHub</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Unbounded:wght@600&display=swap">
+  <style>
+:root { color-scheme: dark; --bg: #1b1f4b; --surface: #282d66; --line: #3d4385; --text: #f5f5ff; --muted: #b4b8e6; --accent: #ffcf33; --on-accent: #1b1f4b; --top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+:root[data-theme="light"] { color-scheme: light; --bg: #eef0ff; --surface: #fff; --line: #d5d8f5; --text: #1b1f4b; --muted: #575c8c; --accent: #4338ca; --on-accent: #fff; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--text); font: 500 15px/1.45 Manrope, system-ui, sans-serif; padding: var(--top) 14px calc(90px + env(safe-area-inset-bottom)); }
+header, main { max-width: 720px; margin: 0 auto; }
+header { padding: 16px 0 12px; }
+h1, h2, h3 { font-family: Unbounded, system-ui, sans-serif; overflow-wrap: anywhere; }
+h1 { font-size: 22px; } h2 { font-size: 14px; } h3 { font-size: 13px; margin: 22px 0 10px; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ghost, .icon { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+.wide { width: 100%; }
+small, p { color: var(--muted); font-size: 12px; }
+#filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: none; }
+#filters button { flex: none; min-height: 36px; }
+#filters button[aria-pressed="false"] { background: var(--surface); color: var(--muted); }
+#status, #none { text-align: center; padding: 10px 0; }
+#status:empty { display: none; }
+#retry { display: flex; margin: 0 auto; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 7px; padding: 8px; background: var(--surface); border-radius: 22px; }
+.card p { flex: 1; overflow-wrap: anywhere; }
+.cover { position: relative; }
+.cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: var(--line); }
+.heart { position: absolute; top: 6px; right: 6px; min-height: 36px; width: 36px; padding: 0; background: #1b1f4bcc; color: #fff; }
+.heart[aria-pressed="true"] { color: #ff6b8a; }
+.heart[aria-pressed="true"] svg { fill: currentColor; }
+.actions { display: flex; gap: 5px; }
+.actions .play { flex: 1; padding: 0 8px; }
+.play svg, .row svg { fill: currentColor; stroke: none; }
+.icon { width: 40px; padding: 0; flex: none; }
+.danger { color: #ff6b8a; }
+.panel { background: var(--surface); border-radius: 22px; padding: 14px; }
+#who { display: flex; align-items: center; gap: 14px; }
+#who img, #who span { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+#who span { display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font: 600 24px Unbounded, sans-serif; }
+#stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+#stats div { display: grid; justify-items: center; align-content: start; text-align: center; padding: 12px 4px; background: var(--surface); border-radius: 16px; }
+#stats b { font: 600 20px Unbounded, sans-serif; color: var(--accent); }
+#recent { display: grid; gap: 6px; }
+.row { justify-content: flex-start; }
+.settings { display: grid; gap: 14px; }
+.settings label { display: flex; justify-content: space-between; align-items: center; color: var(--text); font-size: 15px; }
+.settings select { width: auto; }
+.settings input { width: 22px; height: 22px; accent-color: var(--accent); }
+#adminBox { margin-top: 20px; }
+form { display: grid; gap: 12px; padding: 14px; margin-top: 10px; background: var(--surface); border-radius: 22px; }
+label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+input, textarea, select { width: 100%; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
+#tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); }
+#tabs button { flex: 1; }
+#tabs button[aria-pressed="false"] { background: transparent; color: var(--muted); }
+#player { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #000; padding: var(--top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: var(--bg); }
+.bar strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#frame { flex: 1; width: 100%; border: 0; }
+</style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <header><h1>GameHub</h1></header>
+  <main>
+    <p id="status" role="status"></p>
+    <button id="retry" class="ghost" data-i18n="retry" hidden></button>
+    <div id="gamesView">
+      <nav id="filters"></nav>
+      <p id="none" data-i18n="empty" hidden></p>
+      <section id="grid"></section>
+    </div>
+    <div id="profileView" hidden>
+      <div id="who" class="panel"></div>
+      <div id="stats"></div>
+      <h3 data-i18n="recent"></h3>
+      <div id="recent"></div>
+      <h3 data-i18n="settings"></h3>
+      <div class="panel settings">
+        <label><span data-i18n="language"></span><select id="lang"><option value="uz">O‘zbek</option><option value="ru">Русский</option><option value="en">English</option></select></label>
+        <label><span data-i18n="light"></span><input id="theme" type="checkbox"></label>
+        <label><span data-i18n="vibro"></span><input id="vibro" type="checkbox"></label>
+      </div>
+      <div id="adminBox" hidden>
+        <button id="adminToggle" class="wide ghost" aria-expanded="false" data-i18n="addGame"></button>
+    <form id="adminForm" hidden>
+      <label><span data-i18n="title"></span><input name="title" maxlength="60" required></label>
+      <label><span data-i18n="description"></span><textarea name="description" maxlength="200" rows="3" required></textarea></label>
+      <label><span data-i18n="category"></span><select name="category" required></select></label>
+      <label><span data-i18n="htmlFile"></span><input type="file" name="html" accept=".html,.htm,text/html" required></label>
+      <label><span data-i18n="coverFile"></span><input type="file" name="cover" accept="image/png,image/jpeg,image/webp" required></label>
+      <button class="wide" data-i18n="publish"></button>
+    </form>
+      </div>
+    </div>
+  </main>
+  <nav id="tabs">
+    <button data-view="games" data-i18n="games"></button>
+    <button data-view="profile" data-i18n="profile"></button>
+  </nav>
+
+  <div id="player" hidden>
+    <div class="bar">
+      <button id="exit" class="ghost">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="exit"></span>
+      </button>
+      <strong id="playing"></strong>
+    </div>
+    <iframe id="frame" title="Game" sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"></iframe>
+  </div>
+
+  <script>
+// Empty: server.js serves this page, so API calls go to the same address.
+const API_URL = '';
+
+const I18N = {
+  en: { all: 'All', arcade: 'Arcade', puzzle: 'Puzzle', action: 'Action', racing: 'Racing', strategy: 'Strategy', play: 'Play', plays: 'Plays', exit: 'Exit', del: 'Delete', confirm: 'Delete this game?', addGame: 'Add game', title: 'Title', description: 'Short description', category: 'Category', htmlFile: 'Game file (.html, up to 5 MB)', coverFile: 'Cover image (PNG, JPEG or WebP, up to 2 MB)', publish: 'Publish game', published: 'Game published', uploading: 'Uploading…', loading: 'Loading games…', empty: 'No games here yet.', retry: 'Try again', auth: 'Open this app from your Telegram bot. If it is already open, close and reopen it.', forbidden: 'Only the admin can do this.', badHtml: 'Choose an .html game file.', badCover: 'Choose a PNG, JPEG or WebP cover up to 2 MB.', tooLarge: 'The file is larger than 5 MB.', invalid: 'Check the fields and try again.', notFound: 'This game no longer exists.', server: 'Server unavailable. Try again in a minute.' },
+  ru: { all: 'Все', arcade: 'Аркады', puzzle: 'Головоломки', action: 'Экшен', racing: 'Гонки', strategy: 'Стратегии', play: 'Играть', plays: 'Запуски', exit: 'Выйти', del: 'Удалить', confirm: 'Удалить эту игру?', addGame: 'Добавить игру', title: 'Название', description: 'Краткое описание', category: 'Категория', htmlFile: 'Файл игры (.html, до 5 МБ)', coverFile: 'Обложка (PNG, JPEG или WebP, до 2 МБ)', publish: 'Опубликовать игру', published: 'Игра опубликована', uploading: 'Загрузка…', loading: 'Загружаем игры…', empty: 'Здесь пока нет игр.', retry: 'Повторить', auth: 'Откройте приложение через бота в Telegram. Если оно уже открыто, перезапустите его.', forbidden: 'Это доступно только администратору.', badHtml: 'Выберите файл игры .html.', badCover: 'Выберите обложку PNG, JPEG или WebP до 2 МБ.', tooLarge: 'Файл больше 5 МБ.', invalid: 'Проверьте поля и повторите.', notFound: 'Этой игры больше нет.', server: 'Сервер недоступен. Повторите через минуту.' },
+  uz: { all: 'Barchasi', arcade: 'Arkada', puzzle: 'Boshqotirma', action: 'Jangari', racing: 'Poyga', strategy: 'Strategiya', play: 'O‘ynash', plays: 'O‘yinlar soni', exit: 'Chiqish', del: 'O‘chirish', confirm: 'Bu o‘yin o‘chirilsinmi?', addGame: 'O‘yin qo‘shish', title: 'Nomi', description: 'Qisqa tavsif', category: 'Turkum', htmlFile: 'O‘yin fayli (.html, 5 MB gacha)', coverFile: 'Muqova rasmi (PNG, JPEG yoki WebP, 2 MB gacha)', publish: 'O‘yinni joylash', published: 'O‘yin joylandi', uploading: 'Yuklanmoqda…', loading: 'O‘yinlar yuklanmoqda…', empty: 'Hozircha o‘yinlar yo‘q.', retry: 'Qayta urinish', auth: 'Ilovani Telegram boti orqali oching. Ochiq bo‘lsa, yopib qayta oching.', forbidden: 'Buni faqat administrator qila oladi.', badHtml: '.html o‘yin faylini tanlang.', badCover: '2 MB gacha PNG, JPEG yoki WebP rasm tanlang.', tooLarge: 'Fayl 5 MB dan katta.', invalid: 'Maydonlarni tekshirib, qayta urinib ko‘ring.', notFound: 'Bu o‘yin endi mavjud emas.', server: 'Server ishlamayapti. Bir daqiqadan so‘ng urinib ko‘ring.' }
+};
+
+const EXTRA = {
+  en: { share: 'Share', invite: 'come and play!', fav: 'Favorites', games: 'Games', profile: 'Profile', guest: 'Player', played: 'Games tried', launches: 'Launches', recent: 'Recently played', noRecent: 'You have not played yet.', settings: 'Settings', language: 'Language', light: 'Light theme', vibro: 'Vibration' },
+  ru: { share: 'Поделиться', invite: 'заходи поиграть!', fav: 'Избранное', games: 'Игры', profile: 'Профиль', guest: 'Игрок', played: 'Игр опробовано', launches: 'Запуски', recent: 'Недавние игры', noRecent: 'Вы ещё не играли.', settings: 'Настройки', language: 'Язык', light: 'Светлая тема', vibro: 'Вибрация' },
+  uz: { share: 'Ulashish', invite: 'keling, o‘ynab ko‘ring!', fav: 'Sevimlilar', games: 'O‘yinlar', profile: 'Profil', guest: 'O‘yinchi', played: 'O‘ynalgan o‘yinlar', launches: 'Ishga tushirishlar', recent: 'Oxirgi o‘yinlar', noRecent: 'Siz hali o‘ynamadingiz.', settings: 'Sozlamalar', language: 'Til', light: 'Yorug‘ mavzu', vibro: 'Tebranish' }
+};
+for (const k in EXTRA) Object.assign(I18N[k], EXTRA[k]);
+
+const tg = window.Telegram.WebApp;
+const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></svg>';
+const HEART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z"/></svg>';
+const $ = s => document.querySelector(s);
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+const readLang = () => { try { return localStorage.getItem('lang'); } catch { return null; } };
+let lang = readLang() || tg.initDataUnsafe.user?.language_code;
+if (!I18N[lang]) lang = 'en';
+const state = { games: [], categories: [], isAdmin: false, filter: 'all', view: 'games', me: null, status: '', busy: false };
+const t = key => I18N[lang][key] || key;
+
+async function api(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(API_URL + path, { ...options, headers: { Authorization: `tma ${tg.initData}` } });
+  } catch { throw new Error('server'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'server');
+  return data;
+}
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+const setStatus = key => { state.status = key; $('#status').textContent = key ? t(key) : ''; };
+
+const store = (key, value) => {
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* storage blocked */ }
+  return null;
+};
+const favs = new Set(store('favs') || []);
+let theme = store('theme') || 'dark';
+let vibro = store('vibro') !== false;
+const buzz = () => { if (vibro && tg.isVersionAtLeast('6.1')) tg.HapticFeedback.impactOccurred('light'); };
+
+function share(game) {
+  buzz();
+  const url = `${API_URL || location.origin}/share/${game.id}`, text = `${game.title}: ${t('invite')}`;
+  const viaTelegram = () => tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+  if (!navigator.share) return viaTelegram();
+  navigator.share({ title: game.title, text, url }).catch(e => { if (e.name !== 'AbortError') viaTelegram(); });
+}
+
+function iconButton(icon, label, onclick, className = 'icon') {
+  const b = el('button', { type: 'button', className, innerHTML: icon, onclick });
+  b.setAttribute('aria-label', label);
+  return b;
+}
+
+function card(game) {
+  const fav = iconButton(HEART_ICON, t('fav'), () => {
+    favs.has(game.id) ? favs.delete(game.id) : favs.add(game.id);
+    store('favs', [...favs]);
+    buzz();
+    render();
+  }, 'heart');
+  fav.setAttribute('aria-pressed', favs.has(game.id));
+  const play = el('button', { className: 'play', innerHTML: PLAY_ICON, onclick: () => startGame(game) }, t('play'));
+  const actions = el('div', { className: 'actions' }, play, iconButton(SHARE_ICON, t('share'), () => share(game)));
+  if (state.isAdmin) actions.append(iconButton(TRASH_ICON, t('del'), () => removeGame(game), 'icon danger'));
+  return el('article', { className: 'card' },
+    el('div', { className: 'cover' }, el('img', { src: API_URL + game.cover, alt: '', loading: 'lazy' }), fav),
+    el('h2', { textContent: game.title }),
+    el('p', { textContent: game.description }),
+    el('small', { textContent: `${t('plays')}: ${game.plays.toLocaleString(lang)}` }),
+    actions);
+}
+
+function renderProfile() {
+  const user = tg.initDataUnsafe.user || {};
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || t('guest');
+  const avatar = user.photo_url ? el('img', { src: user.photo_url, alt: '' }) : el('span', { textContent: name[0] });
+  $('#who').replaceChildren(avatar, el('div', {},
+    el('h2', { textContent: name }), el('small', { textContent: user.username ? `@${user.username}` : '' })));
+  const me = state.me || { games: 0, launches: 0, recent: [] };
+  $('#stats').replaceChildren(...[['played', me.games], ['launches', me.launches], ['fav', state.games.filter(g => favs.has(g.id)).length]]
+    .map(([key, n]) => el('div', {}, el('b', { textContent: n }), el('small', { textContent: t(key) }))));
+  const recent = me.recent.map(id => state.games.find(g => g.id === id)).filter(Boolean);
+  $('#recent').replaceChildren(...(recent.length
+    ? recent.map(g => el('button', { className: 'ghost row', innerHTML: PLAY_ICON, onclick: () => startGame(g) }, g.title))
+    : [el('small', { textContent: t('noRecent') })]));
+  $('#lang').value = lang;
+  $('#theme').checked = theme === 'light';
+  $('#vibro').checked = vibro;
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.theme = theme;
+  if (tg.isVersionAtLeast('6.1')) {
+    const bg = theme === 'light' ? '#eef0ff' : '#1b1f4b';
+    tg.setHeaderColor(bg);
+    tg.setBackgroundColor(bg);
+  }
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+  $('#gamesView').hidden = state.view !== 'games';
+  $('#profileView').hidden = state.view !== 'profile';
+  $('#adminBox').hidden = !state.isAdmin;
+
+  const select = $('#adminForm').elements.category;
+  const chosen = select.value;
+  select.replaceChildren(...state.categories.map(c => new Option(t(c), c)));
+  if (chosen) select.value = chosen;
+
+  $('#filters').replaceChildren(...['all', 'fav', ...state.categories].map(c => {
+    const b = el('button', { textContent: t(c), onclick: () => { state.filter = c; setStatus(''); render(); } });
+    b.setAttribute('aria-pressed', c === state.filter);
+    return b;
+  }));
+  const list = state.games.filter(g => state.filter === 'all' || (state.filter === 'fav' ? favs.has(g.id) : g.category === state.filter));
+  $('#grid').replaceChildren(...list.map(card));
+  $('#none').hidden = list.length > 0 || !state.categories.length;
+  renderProfile();
+  setStatus(state.status);
+}
+
+const loadMe = () => api('/api/me').then(me => { state.me = me; renderProfile(); }).catch(() => {});
+
+async function load() {
+  $('#retry').hidden = true;
+  setStatus('loading');
+  try {
+    Object.assign(state, await api('/api/games'));
+    state.status = '';
+    render();
+    loadMe();
+    openStartGame();
+  } catch (e) {
+    $('#player').hidden = true;
+    setStatus(e.message);
+    $('#retry').hidden = false;
+  }
+}
+
+async function startGame(game) {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const { plays, url } = await api(`/api/games/${game.id}/play`, { method: 'POST' });
+    game.plays = plays;
+    render();
+    loadMe();
+    buzz();
+    $('#playing').textContent = game.title;
+    current = game.id;
+    $('#frame').name = JSON.stringify(store(`save:${game.id}`) || {});
+    $('#frame').src = API_URL + url;
+    $('#player').hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (tg.isVersionAtLeast('6.1')) tg.BackButton.show();
+    if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes();
+    if (tg.isVersionAtLeast('8.0')) tg.requestFullscreen();
+  } catch (e) {
+    $('#player').hidden = true;
+    tg.isVersionAtLeast('6.2') ? tg.showAlert(t(e.message)) : alert(t(e.message));
+  } finally {
+    state.busy = false;
+  }
+}
+
+let current = null;
+addEventListener('message', e => {
+  if (current && e.source === $('#frame').contentWindow && e.data?.save) store(`save:${current}`, e.data.save);
+});
+
+function exitGame() {
+  current = null;
+  $('#frame').src = 'about:blank';
+  $('#player').hidden = true;
+  document.body.style.overflow = '';
+  if (tg.isVersionAtLeast('6.1')) tg.BackButton.hide();
+  if (tg.isVersionAtLeast('7.7')) tg.enableVerticalSwipes();
+  if (tg.isVersionAtLeast('8.0')) tg.exitFullscreen();
+}
+
+function removeGame(game) {
+  const run = async ok => {
+    if (!ok) return;
+    try {
+      await api(`/api/games/${game.id}`, { method: 'DELETE' });
+      state.games = state.games.filter(g => g !== game);
+      render();
+    } catch (e) { setStatus(e.message); }
+  };
+  tg.isVersionAtLeast('6.2') ? tg.showConfirm(t('confirm'), run) : run(confirm(t('confirm')));
+}
+
+$('#adminToggle').onclick = () => {
+  const form = $('#adminForm');
+  form.hidden = !form.hidden;
+  $('#adminToggle').setAttribute('aria-expanded', !form.hidden);
+};
+
+$('#adminForm').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector('button');
+  const body = new FormData(form);
+  button.disabled = true;
+  setStatus('uploading');
+  try {
+    state.games.unshift(await api('/api/games', { method: 'POST', body }));
+    form.reset();
+    form.hidden = true;
+    state.filter = 'all';
+    state.status = 'published';
+    render();
+  } catch (e) {
+    setStatus(e.message);
+  } finally {
+    button.disabled = false;
+    $('#status').scrollIntoView({ block: 'nearest' });
+  }
+};
+
+$('#lang').onchange = e => {
+  lang = e.target.value;
+  try { localStorage.setItem('lang', lang); } catch { /* storage blocked */ }
+  render();
+};
+$('#theme').onchange = e => { theme = e.target.checked ? 'light' : 'dark'; store('theme', theme); render(); };
+$('#vibro').onchange = e => { vibro = e.target.checked; store('vibro', vibro); buzz(); };
+document.querySelectorAll('[data-view]').forEach(b => {
+  b.onclick = () => { state.view = b.dataset.view; setStatus(''); buzz(); render(); scrollTo(0, 0); };
+});
+
+// Deep link: ?startapp=<gameId> opens that game directly
+let startId = tg.initDataUnsafe.start_param;
+if (startId) $('#player').hidden = false;
+function openStartGame() {
+  if (!startId) return;
+  const game = state.games.find(g => g.id === startId);
+  startId = null;
+  if (game && !$('#player').hidden) return startGame(game);
+  $('#player').hidden = true;
+  if (!game) setStatus('notFound');
+}
+
+$('#exit').onclick = exitGame;
+$('#retry').onclick = load;
+tg.BackButton.onClick(exitGame);
+tg.ready();
+tg.expand();
+render();
+load();
+</script>
+</body>
+</html>
