@@ -1,103 +1,393 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>indecwo</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Unbounded:wght@600&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#17153b;--card:#262260;--ink:#f4f3ff;--dim:#aaa6d6;--hi:#ffb627;--ok:#3ddc97}
-*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
-body{background:var(--bg);color:var(--ink);font:500 15px Manrope,sans-serif;padding:16px 14px 90px}
-h1,h3{font-family:Unbounded,sans-serif}h1{font-size:22px}h3{font-size:13px;overflow-wrap:anywhere}
-header{display:flex;justify-content:space-between;align-items:center}
-button,input,select,textarea{font:inherit;color:inherit;border:0;border-radius:10px;padding:10px;background:var(--card)}
-button{cursor:pointer;font-weight:700}.main{background:var(--hi);color:var(--bg)}
-.row{display:flex;gap:8px;overflow-x:auto;margin:14px 0}.row button{white-space:nowrap}
-.on{background:var(--ink);color:var(--bg)}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-article{background:var(--card);border-radius:18px 18px 8px 8px;padding:8px;display:flex;flex-direction:column;gap:7px;border-bottom:5px solid var(--ok)}
-article img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
-article p,small{color:var(--dim);font-size:12px}article button{margin-top:auto;display:flex;justify-content:center;gap:6px}
-svg{width:18px;height:18px;fill:currentColor;vertical-align:middle}
-form{display:grid;gap:10px}label{display:grid;gap:4px;color:var(--dim)}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-nav button{flex:1;display:grid;justify-items:center;gap:3px;font-size:11px;padding:6px}nav .on{background:var(--bg);color:var(--hi)}
-#player{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:5;padding-top:var(--tg-content-safe-area-inset-top,0px)}
-#player button{margin:6px;align-self:start}iframe{flex:1;width:100%;border:0;background:#fff}
-</style></head><body>
-<header><h1>indecwo</h1><select id="lang" aria-label="Language"><option value="uz">O'zbek</option><option value="ru">Русский</option><option value="en">English</option></select></header>
-<div class="row" id="genres"></div><p id="msg"></p><main id="list"></main>
-<form id="form" hidden>
-<label><span data-t="name"></span><input name="title" required maxlength="60"></label>
-<label><span data-t="genre"></span><input name="genre" maxlength="30"></label>
-<label><span data-t="desc"></span><textarea name="desc" maxlength="500"></textarea></label>
-<label><span data-t="img"></span><input type="file" name="image" accept="image/*" required></label>
-<label><span data-t="html"></span><input type="file" name="html" accept=".html,.htm" required></label>
-<label><span data-t="js"></span><input type="file" name="js" accept=".js" multiple></label>
-<button class="main" data-t="upload"></button></form>
-<nav id="nav"></nav><div id="player" hidden></div>
-<script>
-const T={
-uz:{all:'Barchasi',top:'Mashhur',mine:'Mening',admin:'Admin',play:"O'ynash",plays:"marta o'ynalgan",you:'Siz',name:"O'yin nomi",genre:'Turi',desc:'Tavsif (ixtiyoriy)',img:'Rasm',html:'HTML fayl',js:'JS fayllar (ixtiyoriy)',upload:'Yuklash',del:"O'chirish",sure:"O'yin o'chirilsinmi?",empty:"Hozircha o'yin yo'q",err:"Xatolik. Ilovani bot orqali qayta oching va fayl hajmini tekshiring (8 MB gacha).",done:'Yuklandi',back:'Orqaga',wait:'Kuting...'},
-ru:{all:'Все',top:'Популярные',mine:'Мои',admin:'Админ',play:'Играть',plays:'запусков',you:'Вы',name:'Название игры',genre:'Жанр',desc:'Описание (необязательно)',img:'Картинка',html:'HTML файл',js:'JS файлы (необязательно)',upload:'Загрузить',del:'Удалить',sure:'Удалить игру?',empty:'Пока нет игр',err:'Ошибка. Откройте приложение через бота и проверьте размер файлов (до 8 МБ).',done:'Загружено',back:'Назад',wait:'Подождите...'},
-en:{all:'All',top:'Popular',mine:'My games',admin:'Admin',play:'Play',plays:'plays',you:'You',name:'Game name',genre:'Genre',desc:'Description (optional)',img:'Cover image',html:'HTML file',js:'JS files (optional)',upload:'Upload',del:'Delete',sure:'Delete this game?',empty:'No games yet',err:'Something failed. Reopen the app from the bot and check file sizes (up to 8 MB).',done:'Uploaded',back:'Back',wait:'Please wait...'}};
-const tg=Telegram.WebApp;tg.ready();tg.expand();
-const $=id=>document.getElementById(id);
-const icon=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
-const I={all:'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z',top:'M4 12h4v9H4zm6-9h4v18h-4zm6 5h4v13h-4z',mine:'M12 3a9 9 0 100 18 9 9 0 000-18zm1 4v5l4 2-1 2-5-3V7z',admin:'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',play:'M7 4l13 8-13 8z'};
-let lang=localStorage.lang||({ru:'ru',en:'en'})[tg.initDataUnsafe.user?.language_code]||'uz';
-let games=[],isAdmin=false,tab='all',genre='',current=null,pending=null,timer;
-const t=k=>T[lang][k];
-const api=async(url,o={})=>{const r=await fetch(url,{...o,headers:{'x-init-data':tg.initData,...o.headers}});if(!r.ok)throw r;return r};
-const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
-function render(){
-  document.documentElement.lang=lang;$('lang').value=lang;
-  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
-  $('nav').replaceChildren(...['all','top','mine',...(isAdmin?['admin']:[])].map(k=>{
-    const b=el('button','',k===tab?'on':'');b.innerHTML=icon(I[k])+t(k);b.onclick=()=>{tab=k;$('msg').textContent='';render()};return b}));
-  $('form').hidden=tab!=='admin';
-  const gs=[...new Set(games.map(g=>g.genre).filter(Boolean))];
-  $('genres').replaceChildren(...(gs.length?['',...gs]:[]).map(n=>{
-    const b=el('button',n||t('all'),n===genre?'on':'');b.onclick=()=>{genre=n;render()};return b}));
-  let list=games.filter(g=>!genre||g.genre===genre);
-  if(tab==='top')list.sort((a,b)=>b.plays-a.plays);
-  if(tab==='mine')list=list.filter(g=>g.mine).sort((a,b)=>new Date(b.last)-new Date(a.last));
-  $('list').replaceChildren(...list.map(g=>{
-    const c=el('article'),img=el('img');img.src='/img/'+g._id;img.alt=g.title;
-    c.append(img,el('h3',g.title));if(g.desc)c.append(el('p',g.desc));
-    c.append(el('small',`${g.plays} ${t('plays')}. ${t('you')}: ${g.mine}`));
-    const b=el('button','','main');
-    if(tab==='admin'){b.textContent=t('del');b.onclick=()=>tg.showConfirm(t('sure'),async ok=>{if(ok){await api('/api/games/'+g._id,{method:'DELETE'});load()}})}
-    else{b.innerHTML=icon(I.play)+t('play');b.onclick=()=>play(g)}
-    c.append(b);return c}));
-  if(!list.length&&tab!=='admin')$('list').append(el('p',t('empty')));
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>GameHub</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Unbounded:wght@600&display=swap">
+  <style>
+:root { color-scheme: dark; --bg: #1b1f4b; --surface: #282d66; --line: #3d4385; --text: #f5f5ff; --muted: #b4b8e6; --accent: #ffcf33; --on-accent: #1b1f4b; --top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+:root[data-theme="light"] { color-scheme: light; --bg: #eef0ff; --surface: #fff; --line: #d5d8f5; --text: #1b1f4b; --muted: #575c8c; --accent: #4338ca; --on-accent: #fff; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--text); font: 500 15px/1.45 Manrope, system-ui, sans-serif; padding: var(--top) 14px calc(90px + env(safe-area-inset-bottom)); }
+header, main { max-width: 720px; margin: 0 auto; }
+header { padding: 16px 0 12px; }
+h1, h2, h3 { font-family: Unbounded, system-ui, sans-serif; overflow-wrap: anywhere; }
+h1 { font-size: 22px; } h2 { font-size: 14px; } h3 { font-size: 13px; margin: 22px 0 10px; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ghost, .icon { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+.wide { width: 100%; }
+small, p { color: var(--muted); font-size: 12px; }
+#filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: none; }
+#filters button { flex: none; min-height: 36px; }
+#filters button[aria-pressed="false"] { background: var(--surface); color: var(--muted); }
+#status, #none { text-align: center; padding: 10px 0; }
+#status:empty { display: none; }
+#retry { display: flex; margin: 0 auto; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 7px; padding: 8px; background: var(--surface); border-radius: 22px; }
+.card p { flex: 1; overflow-wrap: anywhere; }
+.cover { position: relative; }
+.cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: var(--line); }
+.heart { position: absolute; top: 6px; right: 6px; min-height: 36px; width: 36px; padding: 0; background: #1b1f4bcc; color: #fff; }
+.heart[aria-pressed="true"] { color: #ff6b8a; }
+.heart[aria-pressed="true"] svg { fill: currentColor; }
+.actions { display: flex; gap: 5px; }
+.actions .play { flex: 1; padding: 0 8px; }
+.play svg, .row svg { fill: currentColor; stroke: none; }
+.icon { width: 40px; padding: 0; flex: none; }
+.danger { color: #ff6b8a; }
+.panel { background: var(--surface); border-radius: 22px; padding: 14px; }
+#who { display: flex; align-items: center; gap: 14px; }
+#who img, #who span { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+#who span { display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font: 600 24px Unbounded, sans-serif; }
+#stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+#stats div { display: grid; justify-items: center; align-content: start; text-align: center; padding: 12px 4px; background: var(--surface); border-radius: 16px; }
+#stats b { font: 600 20px Unbounded, sans-serif; color: var(--accent); }
+#recent { display: grid; gap: 6px; }
+.row { justify-content: flex-start; }
+.settings { display: grid; gap: 14px; }
+.settings label { display: flex; justify-content: space-between; align-items: center; color: var(--text); font-size: 15px; }
+.settings select { width: auto; }
+.settings input { width: 22px; height: 22px; accent-color: var(--accent); }
+#adminBox { margin-top: 20px; }
+form { display: grid; gap: 12px; padding: 14px; margin-top: 10px; background: var(--surface); border-radius: 22px; }
+label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+input, textarea, select { width: 100%; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
+#tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); }
+#tabs button { flex: 1; }
+#tabs button[aria-pressed="false"] { background: transparent; color: var(--muted); }
+#player { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #000; padding: var(--top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: var(--bg); }
+.bar strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#frame { flex: 1; width: 100%; border: 0; }
+</style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <header><h1>GameHub</h1></header>
+  <main>
+    <p id="status" role="status"></p>
+    <button id="retry" class="ghost" data-i18n="retry" hidden></button>
+    <div id="gamesView">
+      <nav id="filters"></nav>
+      <p id="none" data-i18n="empty" hidden></p>
+      <section id="grid"></section>
+    </div>
+    <div id="profileView" hidden>
+      <div id="who" class="panel"></div>
+      <div id="stats"></div>
+      <h3 data-i18n="recent"></h3>
+      <div id="recent"></div>
+      <h3 data-i18n="settings"></h3>
+      <div class="panel settings">
+        <label><span data-i18n="language"></span><select id="lang"><option value="uz">O‘zbek</option><option value="ru">Русский</option><option value="en">English</option></select></label>
+        <label><span data-i18n="light"></span><input id="theme" type="checkbox"></label>
+        <label><span data-i18n="vibro"></span><input id="vibro" type="checkbox"></label>
+      </div>
+      <div id="adminBox" hidden>
+        <button id="adminToggle" class="wide ghost" aria-expanded="false" data-i18n="addGame"></button>
+    <form id="adminForm" hidden>
+      <label><span data-i18n="title"></span><input name="title" maxlength="60" required></label>
+      <label><span data-i18n="description"></span><textarea name="description" maxlength="200" rows="3" required></textarea></label>
+      <label><span data-i18n="category"></span><select name="category" required></select></label>
+      <label><span data-i18n="htmlFile"></span><input type="file" name="html" accept=".html,.htm,text/html" required></label>
+      <label><span data-i18n="coverFile"></span><input type="file" name="cover" accept="image/png,image/jpeg,image/webp" required></label>
+      <button class="wide" data-i18n="publish"></button>
+    </form>
+      </div>
+    </div>
+  </main>
+  <nav id="tabs">
+    <button data-view="games" data-i18n="games"></button>
+    <button data-view="profile" data-i18n="profile"></button>
+  </nav>
+
+  <div id="player" hidden>
+    <div class="bar">
+      <button id="exit" class="ghost">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="exit"></span>
+      </button>
+      <strong id="playing"></strong>
+    </div>
+    <iframe id="frame" title="Game" sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"></iframe>
+  </div>
+
+  <script>
+// Empty: server.js serves this page, so API calls go to the same address.
+const API_URL = '';
+
+const I18N = {
+  en: { all: 'All', arcade: 'Arcade', puzzle: 'Puzzle', action: 'Action', racing: 'Racing', strategy: 'Strategy', play: 'Play', plays: 'Plays', exit: 'Exit', del: 'Delete', confirm: 'Delete this game?', addGame: 'Add game', title: 'Title', description: 'Short description', category: 'Category', htmlFile: 'Game file (.html, up to 5 MB)', coverFile: 'Cover image (PNG, JPEG or WebP, up to 2 MB)', publish: 'Publish game', published: 'Game published', uploading: 'Uploading…', loading: 'Loading games…', empty: 'No games here yet.', retry: 'Try again', auth: 'Open this app from your Telegram bot. If it is already open, close and reopen it.', forbidden: 'Only the admin can do this.', badHtml: 'Choose an .html game file.', badCover: 'Choose a PNG, JPEG or WebP cover up to 2 MB.', tooLarge: 'The file is larger than 5 MB.', invalid: 'Check the fields and try again.', notFound: 'This game no longer exists.', server: 'Server unavailable. Try again in a minute.' },
+  ru: { all: 'Все', arcade: 'Аркады', puzzle: 'Головоломки', action: 'Экшен', racing: 'Гонки', strategy: 'Стратегии', play: 'Играть', plays: 'Запуски', exit: 'Выйти', del: 'Удалить', confirm: 'Удалить эту игру?', addGame: 'Добавить игру', title: 'Название', description: 'Краткое описание', category: 'Категория', htmlFile: 'Файл игры (.html, до 5 МБ)', coverFile: 'Обложка (PNG, JPEG или WebP, до 2 МБ)', publish: 'Опубликовать игру', published: 'Игра опубликована', uploading: 'Загрузка…', loading: 'Загружаем игры…', empty: 'Здесь пока нет игр.', retry: 'Повторить', auth: 'Откройте приложение через бота в Telegram. Если оно уже открыто, перезапустите его.', forbidden: 'Это доступно только администратору.', badHtml: 'Выберите файл игры .html.', badCover: 'Выберите обложку PNG, JPEG или WebP до 2 МБ.', tooLarge: 'Файл больше 5 МБ.', invalid: 'Проверьте поля и повторите.', notFound: 'Этой игры больше нет.', server: 'Сервер недоступен. Повторите через минуту.' },
+  uz: { all: 'Barchasi', arcade: 'Arkada', puzzle: 'Boshqotirma', action: 'Jangari', racing: 'Poyga', strategy: 'Strategiya', play: 'O‘ynash', plays: 'O‘yinlar soni', exit: 'Chiqish', del: 'O‘chirish', confirm: 'Bu o‘yin o‘chirilsinmi?', addGame: 'O‘yin qo‘shish', title: 'Nomi', description: 'Qisqa tavsif', category: 'Turkum', htmlFile: 'O‘yin fayli (.html, 5 MB gacha)', coverFile: 'Muqova rasmi (PNG, JPEG yoki WebP, 2 MB gacha)', publish: 'O‘yinni joylash', published: 'O‘yin joylandi', uploading: 'Yuklanmoqda…', loading: 'O‘yinlar yuklanmoqda…', empty: 'Hozircha o‘yinlar yo‘q.', retry: 'Qayta urinish', auth: 'Ilovani Telegram boti orqali oching. Ochiq bo‘lsa, yopib qayta oching.', forbidden: 'Buni faqat administrator qila oladi.', badHtml: '.html o‘yin faylini tanlang.', badCover: '2 MB gacha PNG, JPEG yoki WebP rasm tanlang.', tooLarge: 'Fayl 5 MB dan katta.', invalid: 'Maydonlarni tekshirib, qayta urinib ko‘ring.', notFound: 'Bu o‘yin endi mavjud emas.', server: 'Server ishlamayapti. Bir daqiqadan so‘ng urinib ko‘ring.' }
+};
+
+const EXTRA = {
+  en: { share: 'Share', invite: 'come and play!', fav: 'Favorites', games: 'Games', profile: 'Profile', guest: 'Player', played: 'Games tried', launches: 'Launches', recent: 'Recently played', noRecent: 'You have not played yet.', settings: 'Settings', language: 'Language', light: 'Light theme', vibro: 'Vibration' },
+  ru: { share: 'Поделиться', invite: 'заходи поиграть!', fav: 'Избранное', games: 'Игры', profile: 'Профиль', guest: 'Игрок', played: 'Игр опробовано', launches: 'Запуски', recent: 'Недавние игры', noRecent: 'Вы ещё не играли.', settings: 'Настройки', language: 'Язык', light: 'Светлая тема', vibro: 'Вибрация' },
+  uz: { share: 'Ulashish', invite: 'keling, o‘ynab ko‘ring!', fav: 'Sevimlilar', games: 'O‘yinlar', profile: 'Profil', guest: 'O‘yinchi', played: 'O‘ynalgan o‘yinlar', launches: 'Ishga tushirishlar', recent: 'Oxirgi o‘yinlar', noRecent: 'Siz hali o‘ynamadingiz.', settings: 'Sozlamalar', language: 'Til', light: 'Yorug‘ mavzu', vibro: 'Tebranish' }
+};
+for (const k in EXTRA) Object.assign(I18N[k], EXTRA[k]);
+
+const tg = window.Telegram.WebApp;
+const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></svg>';
+const HEART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z"/></svg>';
+const $ = s => document.querySelector(s);
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+const readLang = () => { try { return localStorage.getItem('lang'); } catch { return null; } };
+let lang = readLang() || tg.initDataUnsafe.user?.language_code;
+if (!I18N[lang]) lang = 'en';
+const state = { games: [], categories: [], isAdmin: false, filter: 'all', view: 'games', me: null, status: '', busy: false };
+const t = key => I18N[lang][key] || key;
+
+async function api(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(API_URL + path, { ...options, headers: { Authorization: `tma ${tg.initData}` } });
+  } catch { throw new Error('server'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'server');
+  return data;
 }
-async function load(){try{const d=await(await api('/api/games')).json();games=d.games;isAdmin=d.admin;render()}catch{render();$('msg').textContent=t('err')}}
-async function flush(){
-  clearTimeout(timer);if(pending===null||!current)return;
-  const data=pending;pending=null;
-  await api('/api/save/'+current,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({data})}).catch(()=>{});
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
 }
-async function play(g){
-  if(current)return;current=g._id;
-  try{
-    const {data}=await(await api('/api/play/'+g._id,{method:'POST'})).json();
-    const f=el('iframe'),b=el('button',t('back'));
-    f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.name=data;f.src=`/g/${g._id}/index.html`;
-    b.onclick=close;$('player').replaceChildren(b,f);$('player').hidden=false;
-    tg.BackButton.show();tg.disableVerticalSwipes?.();
-  }catch{current=null;$('msg').textContent=t('err')}
+const setStatus = key => { state.status = key; $('#status').textContent = key ? t(key) : ''; };
+
+const store = (key, value) => {
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* storage blocked */ }
+  return null;
+};
+const favs = new Set(store('favs') || []);
+let theme = store('theme') || 'dark';
+let vibro = store('vibro') !== false;
+const buzz = () => { if (vibro && tg.isVersionAtLeast('6.1')) tg.HapticFeedback.impactOccurred('light'); };
+
+function share(game) {
+  buzz();
+  const url = `${API_URL || location.origin}/share/${game.id}`, text = `${game.title}: ${t('invite')}`;
+  const viaTelegram = () => tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+  if (!navigator.share) return viaTelegram();
+  navigator.share({ title: game.title, text, url }).catch(e => { if (e.name !== 'AbortError') viaTelegram(); });
 }
-async function close(){await flush();current=null;$('player').replaceChildren();$('player').hidden=true;tg.BackButton.hide();load()}
-tg.BackButton.onClick(close);
-addEventListener('message',e=>{
-  const f=document.querySelector('iframe');
-  if(!f||e.source!==f.contentWindow||typeof e.data?.save!=='string')return;
-  pending=e.data.save;clearTimeout(timer);timer=setTimeout(flush,800)});
-$('lang').onchange=e=>{lang=localStorage.lang=e.target.value;render()};
-$('form').onsubmit=async e=>{
-  e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;$('msg').textContent=t('wait');
-  try{await api('/api/games',{method:'POST',body:new FormData(f)});f.reset();await load();$('msg').textContent=t('done')}
-  catch{$('msg').textContent=t('err')}
-  b.disabled=false};
+
+function iconButton(icon, label, onclick, className = 'icon') {
+  const b = el('button', { type: 'button', className, innerHTML: icon, onclick });
+  b.setAttribute('aria-label', label);
+  return b;
+}
+
+function card(game) {
+  const fav = iconButton(HEART_ICON, t('fav'), () => {
+    favs.has(game.id) ? favs.delete(game.id) : favs.add(game.id);
+    store('favs', [...favs]);
+    buzz();
+    render();
+  }, 'heart');
+  fav.setAttribute('aria-pressed', favs.has(game.id));
+  const play = el('button', { className: 'play', innerHTML: PLAY_ICON, onclick: () => startGame(game) }, t('play'));
+  const actions = el('div', { className: 'actions' }, play, iconButton(SHARE_ICON, t('share'), () => share(game)));
+  if (state.isAdmin) actions.append(iconButton(TRASH_ICON, t('del'), () => removeGame(game), 'icon danger'));
+  return el('article', { className: 'card' },
+    el('div', { className: 'cover' }, el('img', { src: API_URL + game.cover, alt: '', loading: 'lazy' }), fav),
+    el('h2', { textContent: game.title }),
+    el('p', { textContent: game.description }),
+    el('small', { textContent: `${t('plays')}: ${game.plays.toLocaleString(lang)}` }),
+    actions);
+}
+
+function renderProfile() {
+  const user = tg.initDataUnsafe.user || {};
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || t('guest');
+  const avatar = user.photo_url ? el('img', { src: user.photo_url, alt: '' }) : el('span', { textContent: name[0] });
+  $('#who').replaceChildren(avatar, el('div', {},
+    el('h2', { textContent: name }), el('small', { textContent: user.username ? `@${user.username}` : '' })));
+  const me = state.me || { games: 0, launches: 0, recent: [] };
+  $('#stats').replaceChildren(...[['played', me.games], ['launches', me.launches], ['fav', state.games.filter(g => favs.has(g.id)).length]]
+    .map(([key, n]) => el('div', {}, el('b', { textContent: n }), el('small', { textContent: t(key) }))));
+  const recent = me.recent.map(id => state.games.find(g => g.id === id)).filter(Boolean);
+  $('#recent').replaceChildren(...(recent.length
+    ? recent.map(g => el('button', { className: 'ghost row', innerHTML: PLAY_ICON, onclick: () => startGame(g) }, g.title))
+    : [el('small', { textContent: t('noRecent') })]));
+  $('#lang').value = lang;
+  $('#theme').checked = theme === 'light';
+  $('#vibro').checked = vibro;
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.theme = theme;
+  if (tg.isVersionAtLeast('6.1')) {
+    const bg = theme === 'light' ? '#eef0ff' : '#1b1f4b';
+    tg.setHeaderColor(bg);
+    tg.setBackgroundColor(bg);
+  }
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+  $('#gamesView').hidden = state.view !== 'games';
+  $('#profileView').hidden = state.view !== 'profile';
+  $('#adminBox').hidden = !state.isAdmin;
+
+  const select = $('#adminForm').elements.category;
+  const chosen = select.value;
+  select.replaceChildren(...state.categories.map(c => new Option(t(c), c)));
+  if (chosen) select.value = chosen;
+
+  $('#filters').replaceChildren(...['all', 'fav', ...state.categories].map(c => {
+    const b = el('button', { textContent: t(c), onclick: () => { state.filter = c; setStatus(''); render(); } });
+    b.setAttribute('aria-pressed', c === state.filter);
+    return b;
+  }));
+  const list = state.games.filter(g => state.filter === 'all' || (state.filter === 'fav' ? favs.has(g.id) : g.category === state.filter));
+  $('#grid').replaceChildren(...list.map(card));
+  $('#none').hidden = list.length > 0 || !state.categories.length;
+  renderProfile();
+  setStatus(state.status);
+}
+
+const loadMe = () => api('/api/me').then(me => { state.me = me; renderProfile(); }).catch(() => {});
+
+async function load() {
+  $('#retry').hidden = true;
+  setStatus('loading');
+  try {
+    Object.assign(state, await api('/api/games'));
+    state.status = '';
+    render();
+    loadMe();
+    openStartGame();
+  } catch (e) {
+    $('#player').hidden = true;
+    setStatus(e.message);
+    $('#retry').hidden = false;
+  }
+}
+
+async function startGame(game) {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const { plays, url } = await api(`/api/games/${game.id}/play`, { method: 'POST' });
+    game.plays = plays;
+    render();
+    loadMe();
+    buzz();
+    $('#playing').textContent = game.title;
+    current = game.id;
+    $('#frame').name = JSON.stringify(store(`save:${game.id}`) || {});
+    $('#frame').src = API_URL + url;
+    $('#player').hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (tg.isVersionAtLeast('6.1')) tg.BackButton.show();
+    if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes();
+    if (tg.isVersionAtLeast('8.0')) tg.requestFullscreen();
+  } catch (e) {
+    $('#player').hidden = true;
+    tg.isVersionAtLeast('6.2') ? tg.showAlert(t(e.message)) : alert(t(e.message));
+  } finally {
+    state.busy = false;
+  }
+}
+
+let current = null;
+addEventListener('message', e => {
+  if (current && e.source === $('#frame').contentWindow && e.data?.save) store(`save:${current}`, e.data.save);
+});
+
+function exitGame() {
+  current = null;
+  $('#frame').src = 'about:blank';
+  $('#player').hidden = true;
+  document.body.style.overflow = '';
+  if (tg.isVersionAtLeast('6.1')) tg.BackButton.hide();
+  if (tg.isVersionAtLeast('7.7')) tg.enableVerticalSwipes();
+  if (tg.isVersionAtLeast('8.0')) tg.exitFullscreen();
+}
+
+function removeGame(game) {
+  const run = async ok => {
+    if (!ok) return;
+    try {
+      await api(`/api/games/${game.id}`, { method: 'DELETE' });
+      state.games = state.games.filter(g => g !== game);
+      render();
+    } catch (e) { setStatus(e.message); }
+  };
+  tg.isVersionAtLeast('6.2') ? tg.showConfirm(t('confirm'), run) : run(confirm(t('confirm')));
+}
+
+$('#adminToggle').onclick = () => {
+  const form = $('#adminForm');
+  form.hidden = !form.hidden;
+  $('#adminToggle').setAttribute('aria-expanded', !form.hidden);
+};
+
+$('#adminForm').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector('button');
+  const body = new FormData(form);
+  button.disabled = true;
+  setStatus('uploading');
+  try {
+    state.games.unshift(await api('/api/games', { method: 'POST', body }));
+    form.reset();
+    form.hidden = true;
+    state.filter = 'all';
+    state.status = 'published';
+    render();
+  } catch (e) {
+    setStatus(e.message);
+  } finally {
+    button.disabled = false;
+    $('#status').scrollIntoView({ block: 'nearest' });
+  }
+};
+
+$('#lang').onchange = e => {
+  lang = e.target.value;
+  try { localStorage.setItem('lang', lang); } catch { /* storage blocked */ }
+  render();
+};
+$('#theme').onchange = e => { theme = e.target.checked ? 'light' : 'dark'; store('theme', theme); render(); };
+$('#vibro').onchange = e => { vibro = e.target.checked; store('vibro', vibro); buzz(); };
+document.querySelectorAll('[data-view]').forEach(b => {
+  b.onclick = () => { state.view = b.dataset.view; setStatus(''); buzz(); render(); scrollTo(0, 0); };
+});
+
+// Deep link: ?startapp=<gameId> opens that game directly
+let startId = tg.initDataUnsafe.start_param;
+if (startId) $('#player').hidden = false;
+function openStartGame() {
+  if (!startId) return;
+  const game = state.games.find(g => g.id === startId);
+  startId = null;
+  if (game && !$('#player').hidden) return startGame(game);
+  $('#player').hidden = true;
+  if (!game) setStatus('notFound');
+}
+
+$('#exit').onclick = exitGame;
+$('#retry').onclick = load;
+tg.BackButton.onClick(exitGame);
+tg.ready();
+tg.expand();
+render();
 load();
-</script></body></html>
+</script>
+</body>
+</html>
