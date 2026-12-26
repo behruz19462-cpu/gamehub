@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Indecwo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700&display=swap">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f7f0e3;--card:#fffdf8;--ink:#191427;--hot:#ff5430;--lime:#c8f64b;--vio:#6c4cff;--top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
+:root[data-theme=dark]{--bg:#15101f;--card:#221b31;--ink:#f6f0ff}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Manrope,system-ui,sans-serif;padding:var(--top) 14px 100px;max-width:720px;margin:auto}
+h1,h2,h3{font-family:Unbounded,system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:24px;padding:14px 0}h1 b{background:var(--hot);color:#fff;border-radius:8px;padding:0 6px;display:inline-block;transform:rotate(-4deg)}
+h2{font-size:15px;margin:20px 0 10px}h3{font-size:12px}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:9px 12px}
+button{font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}button:active{transform:translate(3px,3px);box-shadow:none}
+.hot{background:var(--hot);color:#fff}.on{background:var(--lime);color:#191427}
+input,select,textarea{width:100%;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px}.chips button{flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card,.box,.rank{background:var(--card);border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink)}
+.card{padding:8px;display:flex;flex-direction:column;gap:6px}.card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+small{opacity:.7;display:block}.act{display:flex;gap:6px;margin-top:auto}.act button{padding:6px 9px}.act .hot{flex:1}
+.rank{display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:10px;cursor:pointer}.rank i{font:800 26px Unbounded,sans-serif;color:var(--vio);width:34px;text-align:center}.rank img{width:54px;height:54px;border-radius:10px;object-fit:cover}.rank div{min-width:0;flex:1}
+.box{padding:12px;display:grid;gap:10px;margin-top:12px}
+.ad{display:block;width:100%;object-fit:cover;border-radius:12px;border:2px solid var(--ink);cursor:pointer}
+#adTop{height:52px;margin-bottom:4px}#adMid{height:120px;margin-top:16px}
+nav#tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:8px;background:var(--vio);border:2px solid var(--ink);border-radius:20px;max-width:696px;margin:auto}#tabs button{flex:1}
+#player,#gate{position:fixed;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;z-index:9;padding:var(--top) 0 env(safe-area-inset-bottom)}
+#bar{display:flex;gap:10px;align-items:center;padding:6px 10px}#bar button{box-shadow:none;padding:5px 10px}
+#frame{flex:1;width:100%;border:0}#gate{z-index:10;align-items:center;justify-content:center;gap:14px;padding:20px}#gate img{max-width:100%;max-height:70%;border-radius:16px}
+#status{text-align:center;font-weight:700}
+</style>
+</head>
+<body>
+<h1>Inde<b>cwo</b></h1>
+<img id="adTop" class="ad" alt="" hidden>
+<p id="status"></p>
+<main id="main"></main>
+<nav id="tabs"></nav>
+<div id="player" hidden><div id="bar"><button id="exit">←</button><strong id="name"></strong></div><iframe id="frame" title="Game"></iframe></div>
+<div id="gate" hidden><img id="gateImg" alt=""><b id="count"></b></div>
+<script>
+const KEYS='home,saved,profile,all,arcade,puzzle,action,racing,strategy,play,top,fresh,empty,search,played,games,launches,time,h,m,level,ach,b1,b2,b3,lang,dark,vibro,invite,copyId,clear,ask,done,admin,addGame,title,desc,cat,file,cover,publish,addAdmin,addAd,pTop,pMid,pGame,link,del,loading,auth,forbidden,badHtml,badCover,tooLarge,invalid,notFound,server'.split(',');
+const L={
+uz:'Bosh sahifa|Saqlangan|Profil|Barchasi|Arkada|Boshqotirma|Jangari|Poyga|Strategiya|O‘ynash|Eng ko‘p o‘ynalgan|Yangi o‘yinlar|Hozircha bo‘sh|O‘yin qidirish|marta|O‘yinlar|Ishga tushirishlar|O‘ynalgan vaqt|soat|daq|Daraja|Yutuqlar|Birinchi o‘yin|5 xil o‘yin|25 marta o‘ynash|Til|Tungi mavzu|Tebranish|Do‘stlarni taklif qilish|ID nusxalash|Natijalarni tozalash|Tasdiqlaysizmi?|Bajarildi|Admin paneli|O‘yin qo‘shish|Nomi|Tavsif|Turkum|O‘yin fayli (.html)|Muqova rasmi|Joylash|Admin qo‘shish (Telegram ID)|Reklama qo‘shish|Tepadagi kichik|O‘rtadagi (10 s)|O‘yin oldidan (5 s)|Havola (https://, ixtiyoriy)|O‘chirish|Yuklanmoqda…|Ilovani Telegram boti orqali oching|Ruxsat yo‘q|.html fayl tanlang|2 MB gacha rasm tanlang|Fayl juda katta|Maydonlarni tekshiring|Topilmadi|Server ishlamayapti',
+ru:'Главная|Сохранённые|Профиль|Все|Аркады|Головоломки|Экшен|Гонки|Стратегии|Играть|Самые играемые|Новые игры|Пока пусто|Поиск игр|раз|Игры|Запуски|Время в игре|ч|мин|Уровень|Достижения|Первая игра|5 разных игр|25 запусков|Язык|Тёмная тема|Вибрация|Пригласить друзей|Скопировать ID|Очистить сохранения|Вы уверены?|Готово|Админ-панель|Добавить игру|Название|Описание|Категория|Файл игры (.html)|Обложка|Опубликовать|Добавить админа (Telegram ID)|Добавить рекламу|Маленькая сверху|В середине (10 с)|Перед игрой (5 с)|Ссылка (https://, необязательно)|Удалить|Загрузка…|Откройте приложение через бота|Нет доступа|Выберите .html|Картинка до 2 МБ|Файл слишком большой|Проверьте поля|Не найдено|Сервер недоступен',
+en:'Home|Saved|Profile|All|Arcade|Puzzle|Action|Racing|Strategy|Play|Most played|New games|Nothing yet|Search games|plays|Games|Launches|Play time|h|min|Level|Achievements|First game|5 different games|25 launches|Language|Dark theme|Vibration|Invite friends|Copy ID|Clear saves|Are you sure?|Done|Admin panel|Add game|Title|Description|Category|Game file (.html)|Cover image|Publish|Add admin (Telegram ID)|Add ad|Small top|Middle (10 s)|Before game (5 s)|Link (https://, optional)|Delete|Loading…|Open this app from the bot|Not allowed|Choose an .html file|Choose an image up to 2 MB|File too large|Check the fields|Not found|Server unavailable'};
+const tg=Telegram.WebApp,$=s=>document.querySelector(s),uid=String(tg.initDataUnsafe.user?.id||0),has=v=>tg.isVersionAtLeast(v);
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch{}return null};
+let lang=store('lang')||tg.initDataUnsafe.user?.language_code;if(!L[lang])lang='en';
+let theme=store('theme')||'light',vibro=store('vibro')!==false,view='home',filter='all',query='',me={},admins=[],mid=0,run=null,busy=false;
+const S=store('list:'+uid)||{games:[],promos:[],categories:[]},favs=new Set(store('favs')||[]);
+const NAMES={uz:'O‘zbek',ru:'Русский',en:'English'};
+const t=k=>NAMES[k]||L[lang].split('|')[KEYS.indexOf(k)]||k;
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(Boolean));return n};
+const btn=(text,onclick,className='')=>el('button',{type:'button',textContent:text,onclick,className});
+const buzz=()=>{if(vibro&&has('6.1'))tg.HapticFeedback.impactOccurred('light')};
+const say=k=>has('6.2')?tg.showAlert(t(k)):alert(t(k));
+const sure=fn=>{const f=ok=>ok&&fn();has('6.2')?tg.showConfirm(t('ask'),f):f(confirm(t('ask')))};
+const open=link=>link&&tg.openLink(link);
+const dur=s=>`${Math.floor(s/3600)} ${t('h')} ${Math.floor(s/60)%60} ${t('m')}`;
+const status=k=>$('#status').textContent=k?t(k):'';
+const ads=place=>S.promos.filter(p=>p.place===place);
+async function api(path,opt={},raw,tries=3){
+  const headers={Authorization:'tma '+tg.initData};let body=opt.body;
+  if(body&&!(body instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body)}
+  let r;try{r=await fetch(path,{...opt,body,headers})}catch{}
+  if((!r||[502,503,504].includes(r.status))&&tries>1&&!opt.method){await new Promise(f=>setTimeout(f,2500));return api(path,opt,raw,tries-1)}
+  if(!r)throw Error('server');
+  if(r.ok&&raw)return r.text();
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'server');return d;
+}
+// O'yin fayli har bir Telegram hisobi uchun qurilmada saqlanadi.
+async function gameHtml(g){
+  const key=`/_g/${uid}/${g.id}/${g.v}`;let c;
+  try{c=await caches.open('gh-games');const hit=await c.match(key);if(hit)return await hit.text()}catch{}
+  const html=await api(`/api/games/${g.id}/html`,{},true);
+  try{await c.put(key,new Response(html))}catch{}
+  return html;
+}
+function gate(ad){
+  return new Promise(done=>{let n=5;$('#gateImg').src=ad.image;$('#gateImg').onclick=()=>open(ad.link);$('#count').textContent=n;$('#gate').hidden=false;
+    const i=setInterval(()=>{$('#count').textContent=--n;if(!n){clearInterval(i);$('#gate').hidden=true;done()}},1000)});
+}
+async function start(g){
+  if(busy)return;busy=true;buzz();if(has('8.0'))tg.requestFullscreen();
+  try{
+    const list=ads('game'),loading=gameHtml(g);loading.catch(()=>{});
+    if(list.length)await gate(list[Math.random()*list.length|0]);
+    status('loading');const html=await loading;status();
+    const f=$('#frame').cloneNode();
+    f.setAttribute('sandbox','allow-scripts allow-pointer-lock allow-modals allow-forms');f.allow='autoplay; fullscreen; gamepad; accelerometer; gyroscope';f.allowFullscreen=true;
+    f.name=JSON.stringify(store('save:'+g.id)||{});f.srcdoc=html;$('#frame').replaceWith(f);
+    $('#name').textContent=g.title;$('#player').hidden=false;
+    if(has('6.1'))tg.BackButton.show();if(has('7.7'))tg.disableVerticalSwipes();
+    const r=run={id:g.id,sec:0,since:Date.now(),session:null};
+    api(`/api/games/${g.id}/play`,{method:'POST'}).then(d=>{r.session=d.session;g.plays=d.plays}).catch(()=>{});
+  }catch(e){status();say(e.message);if(has('8.0'))tg.exitFullscreen()}
+  busy=false;
+}
+function tick(){
+  if(!run)return;
+  if(run.since)run.sec+=(Date.now()-run.since)/1000;
+  run.since=document.hidden?0:Date.now();
+  if(run.session)api(`/api/time/${run.session}`,{method:'POST',body:{seconds:Math.floor(run.sec)},keepalive:true}).catch(()=>{});
+}
+function exit(){
+  tick();run=null;$('#frame').srcdoc='';$('#player').hidden=true;
+  if(has('6.1'))tg.BackButton.hide();if(has('7.7'))tg.enableVerticalSwipes();if(has('8.0'))tg.exitFullscreen();
+  setTimeout(load,800);
+}
+function card(g){
+  const share=()=>tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(location.origin+'/share/'+g.id)}&text=${encodeURIComponent(g.title)}`);
+  return el('article',{className:'card'},el('img',{src:g.cover,alt:'',loading:'lazy'}),el('h3',{textContent:g.title}),el('small',{textContent:g.description}),
+    el('small',{textContent:`${g.plays} ${t('played')} · ${dur(g.seconds)}`}),
+    el('div',{className:'act'},btn('▶ '+t('play'),()=>start(g),'hot'),
+      btn(favs.has(g.id)?'★':'☆',()=>{favs.has(g.id)?favs.delete(g.id):favs.add(g.id);store('favs',[...favs]);buzz();render()},favs.has(g.id)?'on':''),
+      btn('↗',share),S.isAdmin&&btn('✕',()=>sure(()=>act(`/api/games/${g.id}`,{method:'DELETE'})),'')));
+}
+const grid=list=>list.length?el('div',{className:'grid'},...list.map(card)):el('small',{textContent:t('empty')});
+function results(){
+  const match=S.games.filter(g=>(filter==='all'||g.category===filter)&&g.title.toLowerCase().includes(query));
+  const top=match.filter(g=>g.plays).sort((a,b)=>b.seconds-a.seconds||b.plays-a.plays).slice(0,5);
+  const rows=top.map((g,i)=>el('div',{className:'rank',onclick:()=>start(g)},el('i',{textContent:i+1}),el('img',{src:g.cover,alt:''}),
+    el('div',{},el('h3',{textContent:g.title}),el('small',{textContent:`${dur(g.seconds)} · ${g.plays} ${t('played')}`})),el('b',{textContent:'▶'})));
+  const ad=ads('mid')[mid%(ads('mid').length||1)];
+  $('#results').replaceChildren(...[el('h2',{textContent:t('top')}),...(rows.length?rows:[el('small',{textContent:t('empty')})]),
+    ad&&el('img',{id:'adMid',className:'ad',src:ad.image,alt:'',onclick:()=>open(ads('mid')[mid%ads('mid').length]?.link)}),
+    el('h2',{textContent:t('fresh')}),grid(match)].filter(Boolean));
+}
+function form(title,path,fields){
+  const f=el('form',{className:'box'},el('h3',{textContent:t(title)}),...fields,el('button',{className:'hot',textContent:t('publish')}));
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.hot');b.disabled=true;status('loading');
+    const data=new FormData(f);
+    await act(path,{method:'POST',body:f.querySelector('[type=file]')?data:Object.fromEntries(data)});b.disabled=false};
+  return f;
+}
+async function act(path,opt){
+  try{await api(path,opt);await load();say('done')}catch(e){say(e.message)}status();
+}
+const field=(name,label,props={})=>el(props.rows?'textarea':'input',{name,placeholder:t(label),required:true,...props});
+const file=(name,label,accept)=>el('label',{},t(label),el('input',{type:'file',name,accept,required:true}));
+const select=(name,items)=>el('select',{name},...items.map(([v,k])=>new Option(t(k),v)));
+function profile(){
+  const u=tg.initDataUnsafe.user||{},n=me.launches||0,cur=me.seconds||0;
+  const stat=(k,v)=>el('div',{},el('small',{textContent:t(k)}),el('h3',{textContent:v}));
+  const toggle=(k,on,fn)=>btn(`${t(k)}: ${on?'✓':'—'}`,()=>{fn();buzz();render()},on?'on':'');
+  const sel=select('lang',[['uz','uz'],['ru','ru'],['en','en']]);sel.value=lang;sel.onchange=()=>{lang=sel.value;store('lang',lang);render()};
+  const out=[el('div',{className:'box'},el('h2',{textContent:u.first_name||'Player'}),el('small',{textContent:`${t('level')} ${Math.floor(n/10)+1}`}),el('progress',{max:10,value:n%10}),
+      stat('games',me.games||0),stat('launches',n),stat('time',dur(cur))),
+    el('h2',{textContent:t('ach')}),el('div',{className:'chips'},...[['b1',n,1],['b2',me.games||0,5],['b3',n,25]].map(([k,v,goal])=>btn(`${t(k)} ${Math.min(v,goal)}/${goal}`,null,v>=goal?'on':''))),
+    el('div',{className:'box'},el('label',{},t('lang'),sel),toggle('dark',theme==='dark',()=>store('theme',theme=theme==='dark'?'light':'dark')),toggle('vibro',vibro,()=>store('vibro',vibro=!vibro)),
+      btn(t('invite'),()=>tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent('https://t.me/'+(me.bot||''))}`)),
+      btn(t('copyId'),()=>navigator.clipboard.writeText(uid).then(()=>say('done'))),
+      btn(t('clear'),()=>sure(()=>{Object.keys(localStorage).filter(k=>k.startsWith('save:')).forEach(k=>localStorage.removeItem(k))})))];
+  if(S.isAdmin)out.push(el('h2',{textContent:t('admin')}),
+    form('addGame','/api/games',[field('title','title',{maxLength:60}),field('description','desc',{maxLength:200,rows:3}),select('category',S.categories.map(c=>[c,c])),file('html','file','.html,.htm'),file('cover','cover','image/png,image/jpeg,image/webp')]),
+    form('addAdmin','/api/admins',[field('id','addAdmin',{inputMode:'numeric',pattern:'[0-9]{5,15}'})]),
+    el('div',{className:'chips'},...admins.map(a=>btn(S.isOwner?a+' ✕':a,()=>S.isOwner&&sure(()=>act('/api/admins/'+a,{method:'DELETE'}))))),
+    form('addAd','/api/promo',[select('place',[['top','pTop'],['mid','pMid'],['game','pGame']]),file('image','cover','image/*'),field('link','link',{type:'url',required:false})]),
+    ...S.promos.map(p=>el('div',{className:'box'},el('img',{className:'ad',src:p.image,alt:''}),btn(`${t('del')} · ${t({top:'pTop',mid:'pMid',game:'pGame'}[p.place])}`,()=>sure(()=>act('/api/promo/'+p.id,{method:'DELETE'}))))));
+  return out;
+}
+function topAd(){const list=ads('top'),a=list[mid%(list.length||1)],img=$('#adTop');img.hidden=!a;if(a){img.src=a.image;img.onclick=()=>open(a.link)}}
+function render(){
+  document.documentElement.dataset.theme=theme;document.documentElement.lang=lang;
+  if(has('6.1')){const c=theme==='dark'?'#15101f':'#f7f0e3';tg.setHeaderColor(c);tg.setBackgroundColor(c)}
+  $('#tabs').replaceChildren(...['home','saved','profile'].map(v=>btn(t(v),()=>{view=v;buzz();render();scrollTo(0,0)},v===view?'on':'')));
+  topAd();
+  if(view==='profile')$('#main').replaceChildren(...profile());
+  else if(view==='saved')$('#main').replaceChildren(el('h2',{textContent:t('saved')}),grid(S.games.filter(g=>favs.has(g.id))));
+  else{
+    const search=el('input',{type:'search',placeholder:t('search'),value:query,oninput:e=>{query=e.target.value.toLowerCase();results()}});
+    $('#main').replaceChildren(search,el('div',{className:'chips'},...['all',...S.categories].map(c=>btn(t(c),()=>{filter=c;render()},c===filter?'on':''))),el('div',{id:'results'}));
+    results();
+  }
+}
+async function load(){
+  try{
+    Object.assign(S,await api('/api/games'));store('list:'+uid,S);
+    me=await api('/api/me').catch(()=>me);
+    admins=S.isAdmin?await api('/api/admins').catch(()=>[]):[];
+    status();if(!run)render();
+  }catch(e){status(e.message)}
+}
+setInterval(()=>{if(run||document.hidden)return;mid++;topAd();const list=ads('mid'),img=$('#adMid');if(img&&list.length)img.src=list[mid%list.length].image},10000);
+setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
+addEventListener('message',e=>{if(run&&e.source===$('#frame').contentWindow&&e.data?.save)store('save:'+run.id,e.data.save)});
+$('#exit').onclick=exit;tg.BackButton.onClick(exit);tg.ready();tg.expand();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+render();
+load().then(()=>{const g=S.games.find(x=>x.id===tg.initDataUnsafe.start_param);if(g)start(g)});
+</script>
+</body>
+</html>
