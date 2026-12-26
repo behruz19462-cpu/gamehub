@@ -1,5 +1,5 @@
 // FAQAT SHU QATORGA Render manzilingizni yozing:
-const RENDER_URL = 'https://SIZNING-APP.onrender.com';
+const RENDER_URL = 'https://gamehub-dvto.onrender.com/';
 
 export default {
   fetch(request, env) {
